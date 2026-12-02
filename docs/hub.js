@@ -6,8 +6,8 @@ export class Hub {
   _room(r) { if (!this.rooms.has(r)) this.rooms.set(r, { members: new Set(), log: [], seq: 0 }); return this.rooms.get(r); }
   // A connection is a delivery callback. Same user can have several (tabs).
   connect(user, deliver) {
-    const id = ++this.cid; const c = { id, user, deliver, rooms: new Set() }; this.conns.set(id, c);
-    this._presence(user, true); return { id, close: () => this.disconnect(id) };
+    const first = !this.online(user); const id = ++this.cid; const c = { id, user, deliver, rooms: new Set() }; this.conns.set(id, c);
+    if (first) this._presence(user, true); return { id, close: () => this.disconnect(id) };
   }
   disconnect(id) { const c = this.conns.get(id); if (!c) return; this.conns.delete(id); if (![...this.conns.values()].some(x => x.user === c.user)) this._presence(c.user, false); }
   online(user) { return [...this.conns.values()].some(c => c.user === user); }

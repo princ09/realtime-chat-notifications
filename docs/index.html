@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Realtime Chat &amp; Notifications</title><link rel="stylesheet" href="theme.css">
+<style>.box{height:300px;overflow:auto;background:#0a0e16;border:1px solid var(--line);border-radius:8px;padding:8px}.m{margin:3px 0}.sys{color:var(--mut);font-size:12.5px}.me{color:var(--acc)}</style></head><body>
+<header><h1>Realtime Chat &amp; Notifications</h1><span class="sub">Rooms · presence · per-room sequence numbers · offline resync · idempotent send. Two simulated clients on one hub.</span></header>
+<main><div class="cols2" id="cl"></div>
+<div class="panel"><h2>Try this</h2><ol><li>Send a few messages from Alice.</li><li>Click <b>Go offline</b> on Bob and keep sending from Alice. Bob's pane stays quiet.</li><li>Click <b>Reconnect</b> on Bob: he asks the hub for everything after his last seq and gets the missed messages in order.</li><li>Click <b>Send twice (retry)</b>: the same client message id is delivered once.</li></ol>
+<p class="mut">The hub is the same code that runs behind the WebSocket server in the repo. Source: <a href="https://github.com/princ09/realtime-chat-notifications">github.com/princ09/realtime-chat-notifications</a>. Design: <a href="https://github.com/princ09/system-design-notebook/blob/main/designs/03-notification-system.md">system-design-notebook</a>.</p></div></main>
+<script type="module">
+import { Hub, ClientState } from './hub.js';
+const hub=new Hub(); const esc=s=>String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); let uid=0;
+function client(name){ const el=document.createElement('div'); el.className='panel'; el.innerHTML=`<h2>${name} <span class="badge" data-st>online</span></h2><div class="box"></div><div class="row" style="margin-top:8px"><input style="flex:1;min-width:120px" placeholder="message"><button data-send>Send</button><button class="sec" data-twice>Send twice (retry)</button><button class="sec" data-off>Go offline</button></div>`; document.getElementById('cl').appendChild(el);
+ const box=el.querySelector('.box'), inp=el.querySelector('input'), st=el.querySelector('[data-st]'), cs=new ClientState(); let conn=null, online=true;
+ const line=(h,c='')=>{ box.insertAdjacentHTML('beforeend',`<div class="m ${c}">${h}</div>`); box.scrollTop=1e9; };
+ const deliver=m=>{ if(m.type==='message'){ if(cs.receive(m)) line(`<b class="${m.from===name?'me':''}">${esc(m.from)}</b> <span class="mut">#${m.seq}</span> ${esc(m.text)}`); } else if(m.type==='presence') line(`${esc(m.user)} is ${m.online?'online':'offline'}`,'sys'); };
+ const connect=()=>{ conn=hub.connect(name,deliver); hub.join(name,'general'); online=true; st.textContent='online'; const r=hub.resync(name,'general',cs.last.general||0); if(r.missed.length) line(`resynced ${r.missed.length} missed message(s) after seq ${cs.last.general||0}`,'sys'); r.missed.forEach(deliver); };
+ connect();
+ const send=(twice)=>{ if(!online){ line('cannot send while offline','sys'); return; } const t=inp.value.trim(); if(!t)return; const id=name+':'+(++uid); hub.send(name,'general',t,id); if(twice){ hub.send(name,'general',t,id); line('retry with the same client id: no duplicate','sys'); } inp.value=''; };
+ el.querySelector('[data-send]').onclick=()=>send(false); el.querySelector('[data-twice]').onclick=()=>send(true); inp.onkeydown=e=>e.key==='Enter'&&send(false);
+ const off=el.querySelector('[data-off]'); off.onclick=()=>{ if(online){ conn.close(); online=false; st.textContent='offline'; off.textContent='Reconnect'; line('disconnected','sys'); } else { connect(); off.textContent='Go offline'; } };
+}
+client('Alice'); client('Bob');
+</script></body></html>

@@ -1,0 +1,1 @@
+{ "name": "realtime-chat-notifications", "version": "1.0.0", "type": "module", "scripts": { "test": "node --test test/*.test.js", "start": "node server/server.js" }, "dependencies": { "ws": "^8.18.0" }, "license": "MIT" }
